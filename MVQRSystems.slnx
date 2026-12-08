@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="MVQRSystems.API/MVQRSystems.API.csproj" />
+  <Project Path="MVQRSystems.Application/MVQRSystems.Application.csproj" />
+  <Project Path="MVQRSystems.Domain/MVQRSystems.Domain.csproj" />
+  <Project Path="MVQRSystems.Infrastructure/MVQRSystems.Infrastructure.csproj" />
+  <Project Path="MVQRSystems.Tests/MVQRSystems.Tests.csproj" />
+</Solution>
