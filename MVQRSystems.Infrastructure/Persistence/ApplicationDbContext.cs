@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using MVQRSystems.Domain.Entities;
 using MVQRSystems.Infrastructure.Configurations;
 
+
 namespace MVQRSystems.Infrastructure.Persistence;
 
 /// <summary>
@@ -66,7 +67,11 @@ public class ApplicationDbContext : DbContext
     /// Relación entre roles y permisos.
     /// </summary>
     public DbSet<RolPermiso> RolPermisos => Set<RolPermiso>();
+    // Permite consultar y gestionar las categorías de productos.
+    public DbSet<CategoriaProducto> CategoriasProductos => Set<CategoriaProducto>();
 
+    // Permite consultar y gestionar los productos.
+    public DbSet<Producto> Productos => Set<Producto>();
     /// <summary>
     /// Configura las relaciones y restricciones
     /// de las entidades mediante Entity Framework Core.
@@ -97,5 +102,11 @@ public class ApplicationDbContext : DbContext
         modelBuilder.ApplyConfiguration(new UsuarioRolConfiguration());
 
         modelBuilder.ApplyConfiguration(new RolPermisoConfiguration());
+
+        // Registra la configuración de las categorías de productos.
+        modelBuilder.ApplyConfiguration(new CategoriaProductoConfiguration());
+
+        // Registra la configuración de los productos.
+        modelBuilder.ApplyConfiguration(new ProductoConfiguration());
     }
 }

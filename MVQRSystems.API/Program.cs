@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Authorization;
 using MVQRSystems.API.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ============================================================
@@ -61,6 +62,11 @@ builder.Services.AddScoped<IPermisoService, PermisoService>();
 builder.Services.AddScoped<IRolService, RolService>();
 // Servicio encargado de administrar los clientes de cada empresa.
 builder.Services.AddScoped<IClienteService, ClienteService>();
+// Registra el servicio encargado de administrar las categorías.
+builder.Services.AddScoped<ICategoriaProductoService, CategoriaProductoService>();
+// Registra el servicio encargado de administrar los productos.
+builder.Services.AddScoped<IProductoService, ProductoService>();
+
 // ============================================================
 // CONFIGURACIÓN DE AUTENTICACIÓN JWT
 // ============================================================
