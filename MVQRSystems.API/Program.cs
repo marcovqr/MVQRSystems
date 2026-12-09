@@ -66,7 +66,8 @@ builder.Services.AddScoped<IClienteService, ClienteService>();
 builder.Services.AddScoped<ICategoriaProductoService, CategoriaProductoService>();
 // Registra el servicio encargado de administrar los productos.
 builder.Services.AddScoped<IProductoService, ProductoService>();
-
+// Registra el servicio encargado de administrar los impuestos
+builder.Services.AddScoped<IImpuestoService, ImpuestoService>();
 // ============================================================
 // CONFIGURACIÓN DE AUTENTICACIÓN JWT
 // ============================================================

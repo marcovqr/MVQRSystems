@@ -73,6 +73,19 @@ public class ApplicationDbContext : DbContext
     // Permite consultar y gestionar los productos.
     public DbSet<Producto> Productos => Set<Producto>();
     /// <summary>
+    /// Representa los impuestos configurados por empresa.
+    /// </summary>
+    public DbSet<Impuesto> Impuestos => Set<Impuesto>();
+    /// <summary>
+    /// <summary>
+    /// Representa las cotizaciones registradas por empresa.
+    /// </summary>
+    public DbSet<Cotizacion> Cotizaciones => Set<Cotizacion>();
+
+    /// <summary>
+    /// Representa los detalles de las cotizaciones.
+    /// </summary>
+    public DbSet<CotizacionDetalle> CotizacionDetalles => Set<CotizacionDetalle>();
     /// Configura las relaciones y restricciones
     /// de las entidades mediante Entity Framework Core.
     /// </summary>
@@ -108,5 +121,9 @@ public class ApplicationDbContext : DbContext
 
         // Registra la configuración de los productos.
         modelBuilder.ApplyConfiguration(new ProductoConfiguration());
+        // Registra la configuración de los impuestos.
+        modelBuilder.ApplyConfiguration(new ImpuestoConfiguration());
+        modelBuilder.ApplyConfiguration(new CotizacionConfiguration());
+        modelBuilder.ApplyConfiguration(new CotizacionDetalleConfiguration());
     }
 }
