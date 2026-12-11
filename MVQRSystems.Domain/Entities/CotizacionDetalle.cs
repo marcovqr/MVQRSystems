@@ -33,6 +33,16 @@ public class CotizacionDetalle
     /// </summary>
     public int? ImpuestoId { get; set; }
 
+    /// <summary>
+    /// Tipo de detalle de la cotización.
+    /// Permite distinguir actividades descriptivas,
+    /// productos, servicios y mano de obra.
+    /// </summary>
+    [Required]
+    [MaxLength(20)]
+    public string TipoDetalle { get; set; } = string.Empty;
+
+
     #endregion
 
     #region Datos históricos del producto o servicio

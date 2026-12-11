@@ -234,5 +234,20 @@ public class Cotizacion
     public ICollection<CotizacionDetalle> Detalles { get; set; }
         = new List<CotizacionDetalle>();
 
+    /// <summary>
+    /// Título o nombre del trabajo que se está cotizando.
+    /// Ejemplo: Ceiling Repair & Painting.
+    /// </summary>
+    [MaxLength(200)]
+    public string? TituloTrabajo { get; set; }
+
+    /// <summary>
+    /// Duración estimada para realizar el trabajo cotizado.
+    /// Ejemplo: 2-3 working days.
+    /// </summary>
+    [MaxLength(100)]
+    public string? DuracionEstimada { get; set; }
+
+
     #endregion
 }

@@ -4,8 +4,8 @@ using System.ComponentModel.DataAnnotations;
 namespace MVQRSystems.Application.DTOs.CotizacionDetalles;
 
 /// <summary>
-/// Contiene los datos necesarios para agregar un producto o servicio
-/// a una cotización.
+/// Contiene los datos necesarios para agregar un producto, servicio
+/// o actividad descriptiva a una cotización.
 /// </summary>
 public class CotizacionDetalleCrearDto
 {
@@ -22,7 +22,19 @@ public class CotizacionDetalleCrearDto
     /// </summary>
     public int? ImpuestoId { get; set; }
 
-    #endregion
+    #endregion // Fin de la identificación y relaciones.
+
+    #region Clasificación del detalle
+
+    /// <summary>
+    /// Tipo de detalle: Actividad o Servicio.
+    /// </summary>
+    [Required]
+    [RegularExpression("^(Actividad|Servicio)$",
+        ErrorMessage = "El tipo de detalle debe ser Actividad o Servicio.")]
+    public string TipoDetalle { get; set; } = "Servicio";
+
+    #endregion // Fin de la clasificación del detalle.
 
     #region Datos comerciales
 
@@ -33,7 +45,7 @@ public class CotizacionDetalleCrearDto
     public string? Codigo { get; set; }
 
     /// <summary>
-    /// Descripción del producto o servicio.
+    /// Descripción del producto, servicio o actividad.
     /// </summary>
     [Required(ErrorMessage = "La descripción es obligatoria.")]
     [MaxLength(500)]
@@ -73,5 +85,5 @@ public class CotizacionDetalleCrearDto
     [MaxLength(1000)]
     public string? Notas { get; set; }
 
-    #endregion
+    #endregion // Fin de los datos comerciales.
 }

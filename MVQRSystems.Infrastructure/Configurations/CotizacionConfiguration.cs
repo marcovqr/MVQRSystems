@@ -114,6 +114,14 @@ public class CotizacionConfiguration : IEntityTypeConfiguration<Cotizacion>
         builder.Property(c => c.MotivoAnulacion)
             .HasMaxLength(500);
 
+        // Configuración del título y duración estimada del trabajo.
+        builder.Property(c => c.TituloTrabajo)
+            .HasMaxLength(200);
+
+        builder.Property(c => c.DuracionEstimada)
+            .HasMaxLength(100);
+
+
         #endregion
 
         #region Control y fechas

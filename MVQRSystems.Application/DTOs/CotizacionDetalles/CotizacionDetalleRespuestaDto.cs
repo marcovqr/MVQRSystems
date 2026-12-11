@@ -28,6 +28,16 @@ public class CotizacionDetalleRespuestaDto
     /// </summary>
     public string? NombreImpuesto { get; set; }
 
+    #region Clasificación del detalle
+
+    /// <summary>
+    /// Tipo de detalle: Actividad o Servicio.
+    /// </summary>
+    public string TipoDetalle { get; set; } = "Servicio";
+
+    #endregion // Fin de la clasificación del detalle.
+
+
     #endregion
 
     #region Datos históricos del producto o servicio

@@ -1,20 +1,24 @@
 
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.EntityFrameworkCore;
-using MVQRSystems.Infrastructure.Persistence;
-using MVQRSystems.Application.Interfaces;
-using MVQRSystems.Infrastructure.Services;
+using Microsoft.IdentityModel.Tokens;
+using MVQRSystems.API.Authorization;
 using MVQRSystems.API.Configurations;
 using MVQRSystems.API.Services;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
 using MVQRSystems.Application.DTOs.Usuarios;
-using Microsoft.AspNetCore.Authorization;
-using MVQRSystems.API.Authorization;
-using Microsoft.AspNetCore.Authorization.Policy;
+using MVQRSystems.Application.Interfaces;
+using MVQRSystems.Application.Interfaces.Documentos;
+using MVQRSystems.Infrastructure.Configuration.QuestPdf;
+using MVQRSystems.Infrastructure.Persistence;
+using MVQRSystems.Infrastructure.Services;
+using System.Text;
 
 
 var builder = WebApplication.CreateBuilder(args);
+// Configurar la licencia de QuestPDF al iniciar la aplicación.
+QuestPdfConfiguration.Configure();
 
 // ============================================================
 // 1. REGISTRO DE SERVICIOS
@@ -68,6 +72,12 @@ builder.Services.AddScoped<ICategoriaProductoService, CategoriaProductoService>(
 builder.Services.AddScoped<IProductoService, ProductoService>();
 // Registra el servicio encargado de administrar los impuestos
 builder.Services.AddScoped<IImpuestoService, ImpuestoService>();
+// Registra el servicio encargado de administrar las cotizaciones.
+builder.Services.AddScoped<ICotizacionService, CotizacionService>();
+// Registrar el servicio de preparación de datos para el PDF de cotizaciones.
+builder.Services.AddScoped<CotizacionPdfDataService>();
+// Registrar el servicio generador de PDF de cotizaciones.
+builder.Services.AddScoped<ICotizacionPdfService, CotizacionPdfService>();
 // ============================================================
 // CONFIGURACIÓN DE AUTENTICACIÓN JWT
 // ============================================================

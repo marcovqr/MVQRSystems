@@ -19,6 +19,18 @@ namespace MVQRSystems.Application.DTOs.Cotizaciones
         public int ClienteId { get; set; }
 
         /// <summary>
+        /// Título o nombre del trabajo que se está cotizando.
+        /// </summary>
+        [StringLength(200, ErrorMessage = "El título del trabajo no puede superar los 200 caracteres.")]
+        public string? TituloTrabajo { get; set; }
+
+        /// <summary>
+        /// Duración estimada para realizar el trabajo.
+        /// </summary>
+        [StringLength(100, ErrorMessage = "La duración estimada no puede superar los 100 caracteres.")]
+        public string? DuracionEstimada { get; set; }
+
+        /// <summary>
         /// Fecha hasta la cual será válida la cotización.
         /// </summary>
         public DateTime? FechaVencimiento { get; set; }

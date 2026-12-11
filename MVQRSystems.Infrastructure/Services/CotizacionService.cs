@@ -44,9 +44,6 @@ namespace MVQRSystems.Infrastructure.Services
         /// Obtiene todas las cotizaciones pertenecientes a una empresa.
         /// Incluye únicamente los detalles vigentes.
         /// </summary>
-        /// <param name="empresaId">Identificador de la empresa.</param>
-        /// <param name="cancellationToken">Token para cancelar la operación.</param>
-        /// <returns>Lista de cotizaciones encontradas.</returns>
         public async Task<List<CotizacionRespuestaDto>> ObtenerTodasAsync(
             int empresaId,
             CancellationToken cancellationToken = default)
@@ -82,6 +79,8 @@ namespace MVQRSystems.Infrastructure.Services
 
                 FechaEmision = c.FechaEmision,
                 FechaVencimiento = c.FechaVencimiento,
+                TituloTrabajo = c.TituloTrabajo,
+                DuracionEstimada = c.DuracionEstimada,
                 CodigoMoneda = c.CodigoMoneda,
 
                 Subtotal = c.Subtotal,
@@ -100,11 +99,13 @@ namespace MVQRSystems.Infrastructure.Services
                 FechaCreacion = c.FechaCreacion,
                 FechaActualizacion = c.FechaActualizacion,
 
+                // Recuperamos los detalles vigentes de la cotización.
                 Detalles = c.Detalles.Select(d => new CotizacionDetalleRespuestaDto
                 {
                     Id = d.Id,
                     ProductoId = d.ProductoId,
                     ImpuestoId = d.ImpuestoId,
+                    TipoDetalle = d.TipoDetalle,
                     Codigo = d.Codigo,
                     Descripcion = d.Descripcion,
                     UnidadMedida = d.UnidadMedida,
@@ -125,10 +126,6 @@ namespace MVQRSystems.Infrastructure.Services
         /// Obtiene una cotización específica de una empresa.
         /// Incluye únicamente los detalles vigentes.
         /// </summary>
-        /// <param name="empresaId">Identificador de la empresa.</param>
-        /// <param name="cotizacionId">Identificador de la cotización.</param>
-        /// <param name="cancellationToken">Token para cancelar la operación.</param>
-        /// <returns>La cotización encontrada o null si no existe.</returns>
         public async Task<CotizacionRespuestaDto?> ObtenerPorIdAsync(
             int empresaId,
             int cotizacionId,
@@ -170,6 +167,8 @@ namespace MVQRSystems.Infrastructure.Services
 
                 FechaEmision = c.FechaEmision,
                 FechaVencimiento = c.FechaVencimiento,
+                TituloTrabajo = c.TituloTrabajo,
+                DuracionEstimada = c.DuracionEstimada,
                 CodigoMoneda = c.CodigoMoneda,
 
                 Subtotal = c.Subtotal,
@@ -188,11 +187,13 @@ namespace MVQRSystems.Infrastructure.Services
                 FechaCreacion = c.FechaCreacion,
                 FechaActualizacion = c.FechaActualizacion,
 
+                // Recuperamos los detalles vigentes de la cotización.
                 Detalles = c.Detalles.Select(d => new CotizacionDetalleRespuestaDto
                 {
                     Id = d.Id,
                     ProductoId = d.ProductoId,
                     ImpuestoId = d.ImpuestoId,
+                    TipoDetalle = d.TipoDetalle,
                     Codigo = d.Codigo,
                     Descripcion = d.Descripcion,
                     UnidadMedida = d.UnidadMedida,
@@ -215,12 +216,8 @@ namespace MVQRSystems.Infrastructure.Services
 
         /// <summary>
         /// Registra una cotización completa con su cabecera y detalles.
-        /// Calcula descuentos, impuestos y totales en el servidor.
+        /// Las actividades descriptivas no participan en los cálculos económicos.
         /// </summary>
-        /// <param name="empresaId">Identificador de la empresa.</param>
-        /// <param name="dto">Datos de la cotización.</param>
-        /// <param name="cancellationToken">Token para cancelar la operación.</param>
-        /// <returns>La cotización registrada.</returns>
         public async Task<CotizacionRespuestaDto> CrearAsync(
             int empresaId,
             CotizacionCrearDto dto,
@@ -233,8 +230,7 @@ namespace MVQRSystems.Infrastructure.Services
                     "La cotización debe contener al menos un detalle.");
             }
 
-            // Iniciamos una transacción serializable para proteger
-            // la generación del número consecutivo de cotización.
+            // Iniciamos una transacción para proteger el número consecutivo.
             await using var transaction = await _context.Database
                 .BeginTransactionAsync(
                     IsolationLevel.Serializable,
@@ -273,10 +269,10 @@ namespace MVQRSystems.Infrastructure.Services
                     "El cliente no existe, está inactivo o no pertenece a la empresa.");
             }
 
-            // Obtenemos la moneda desde la configuración regional.
+            // Obtenemos la moneda configurada para la empresa.
             var codigoMoneda = empresa.ConfiguracionRegional.CodigoMoneda;
 
-            // Recuperamos los productos solicitados.
+            // Recuperamos únicamente los productos solicitados.
             var productosIds = dto.Detalles
                 .Where(d => d.ProductoId.HasValue)
                 .Select(d => d.ProductoId!.Value)
@@ -322,6 +318,28 @@ namespace MVQRSystems.Infrastructure.Services
 
             foreach (var detalleDto in dto.Detalles)
             {
+                // Validamos el tipo de detalle.
+                var tipoDetalle = detalleDto.TipoDetalle?.Trim();
+
+                if (tipoDetalle != "Actividad" && tipoDetalle != "Servicio")
+                {
+                    throw new InvalidOperationException(
+                        "El tipo de detalle debe ser Actividad o Servicio.");
+                }
+
+                // Las actividades son descriptivas y no admiten valores económicos.
+                bool esActividad = tipoDetalle == "Actividad";
+
+                if (esActividad &&
+                    (detalleDto.ProductoId.HasValue ||
+                     detalleDto.ImpuestoId.HasValue ||
+                     detalleDto.PrecioUnitario != 0 ||
+                     detalleDto.DescuentoPorcentaje != 0))
+                {
+                    throw new InvalidOperationException(
+                        "Una actividad descriptiva no puede tener producto, impuesto, precio ni descuento.");
+                }
+
                 if (detalleDto.Cantidad <= 0 ||
                     detalleDto.PrecioUnitario < 0 ||
                     detalleDto.DescuentoPorcentaje < 0 ||
@@ -331,17 +349,20 @@ namespace MVQRSystems.Infrastructure.Services
                         "Uno de los detalles contiene cantidades, precios o descuentos inválidos.");
                 }
 
-                // Calculamos el subtotal bruto del detalle.
-                var subtotal = Math.Round(
-                    detalleDto.Cantidad * detalleDto.PrecioUnitario,
-                    2,
-                    MidpointRounding.AwayFromZero);
+                // Las actividades se guardan con importes en cero.
+                var subtotal = esActividad
+                    ? 0m
+                    : Math.Round(
+                        detalleDto.Cantidad * detalleDto.PrecioUnitario,
+                        2,
+                        MidpointRounding.AwayFromZero);
 
-                // Calculamos el descuento individual.
-                var descuentoIndividual = Math.Round(
-                    subtotal * detalleDto.DescuentoPorcentaje / 100m,
-                    2,
-                    MidpointRounding.AwayFromZero);
+                var descuentoIndividual = esActividad
+                    ? 0m
+                    : Math.Round(
+                        subtotal * detalleDto.DescuentoPorcentaje / 100m,
+                        2,
+                        MidpointRounding.AwayFromZero);
 
                 var baseIndividual = subtotal - descuentoIndividual;
 
@@ -367,26 +388,29 @@ namespace MVQRSystems.Infrastructure.Services
                     }
                 }
 
-                // Conservamos los datos históricos del producto.
+                // Conservamos los datos históricos del producto o concepto.
                 var codigo = producto?.Codigo ?? detalleDto.Codigo;
                 var descripcion = producto?.Nombre ?? detalleDto.Descripcion;
                 var unidadMedida = producto?.UnidadMedida ?? detalleDto.UnidadMedida;
 
-                var porcentajeImpuesto = impuesto?.Porcentaje ?? 0m;
+                var porcentajeImpuesto = esActividad
+                    ? 0m
+                    : impuesto?.Porcentaje ?? 0m;
 
                 var detalle = new CotizacionDetalle
                 {
-                    ProductoId = producto?.Id,
-                    ImpuestoId = impuesto?.Id,
+                    ProductoId = esActividad ? null : producto?.Id,
+                    ImpuestoId = esActividad ? null : impuesto?.Id,
 
+                    TipoDetalle = tipoDetalle,
                     Codigo = codigo,
                     Descripcion = descripcion,
                     UnidadMedida = unidadMedida,
 
                     Cantidad = detalleDto.Cantidad,
-                    PrecioUnitario = detalleDto.PrecioUnitario,
+                    PrecioUnitario = esActividad ? 0m : detalleDto.PrecioUnitario,
 
-                    DescuentoPorcentaje = detalleDto.DescuentoPorcentaje,
+                    DescuentoPorcentaje = esActividad ? 0m : detalleDto.DescuentoPorcentaje,
                     DescuentoValor = descuentoIndividual,
 
                     PorcentajeImpuesto = porcentajeImpuesto,
@@ -405,16 +429,13 @@ namespace MVQRSystems.Infrastructure.Services
                     descuentoIndividual));
             }
 
-            // Calculamos el subtotal general.
+            // Calculamos los totales únicamente con los detalles económicos.
             var subtotalGeneral = detallesCalculados.Sum(
                 d => d.Entidad.Subtotal);
 
-            // Calculamos el descuento individual acumulado.
             var descuentoIndividualGeneral = detallesCalculados.Sum(
                 d => d.DescuentoIndividual);
 
-            // Calculamos la base disponible para distribuir
-            // el descuento general de la cotización.
             var baseGeneral = detallesCalculados.Sum(
                 d => d.BaseIndividual);
 
@@ -430,18 +451,22 @@ namespace MVQRSystems.Infrastructure.Services
             }
 
             // Distribuimos proporcionalmente el descuento general.
+            // Las actividades quedan excluidas de esta distribución.
+            var detallesEconomicos = detallesCalculados
+                .Where(d => d.Entidad.TipoDetalle == "Servicio")
+                .ToList();
+
             decimal descuentoDistribuido = 0m;
             decimal impuestoGeneral = 0m;
 
-            for (int i = 0; i < detallesCalculados.Count; i++)
+            for (int i = 0; i < detallesEconomicos.Count; i++)
             {
-                var calculado = detallesCalculados[i];
+                var calculado = detallesEconomicos[i];
 
                 decimal descuentoAsignado;
 
-                // El último detalle recibe el saldo restante
-                // para evitar diferencias por redondeo.
-                if (i == detallesCalculados.Count - 1)
+                // El último detalle económico recibe el saldo restante.
+                if (i == detallesEconomicos.Count - 1)
                 {
                     descuentoAsignado =
                         descuentoGeneral - descuentoDistribuido;
@@ -460,7 +485,7 @@ namespace MVQRSystems.Infrastructure.Services
 
                 descuentoDistribuido += descuentoAsignado;
 
-                // Base imponible después de todos los descuentos.
+                // Calculamos la base imponible.
                 var baseImponible =
                     calculado.BaseIndividual - descuentoAsignado;
 
@@ -471,7 +496,7 @@ namespace MVQRSystems.Infrastructure.Services
                     2,
                     MidpointRounding.AwayFromZero);
 
-                // Actualizamos los valores definitivos del detalle.
+                // Actualizamos los importes definitivos.
                 calculado.Entidad.DescuentoValor =
                     calculado.DescuentoIndividual + descuentoAsignado;
 
@@ -545,6 +570,8 @@ namespace MVQRSystems.Infrastructure.Services
 
                 FechaEmision = DateTime.UtcNow,
                 FechaVencimiento = dto.FechaVencimiento,
+                TituloTrabajo = dto.TituloTrabajo,
+                DuracionEstimada = dto.DuracionEstimada,
 
                 CodigoMoneda = codigoMoneda,
 
@@ -564,7 +591,7 @@ namespace MVQRSystems.Infrastructure.Services
                     .ToList()
             };
 
-            // Guardamos cabecera y detalles en una sola operación.
+            // Guardamos la cabecera y sus detalles.
             _context.Cotizaciones.Add(cotizacion);
 
             await _context.SaveChangesAsync(cancellationToken);
@@ -584,7 +611,6 @@ namespace MVQRSystems.Infrastructure.Services
 
         #endregion // Fin del registro de cotizaciones.
 
-
         #region Actualización de cotizaciones
 
         /// <summary>
@@ -592,11 +618,6 @@ namespace MVQRSystems.Infrastructure.Services
         /// sus detalles anteriores.
         /// Los detalles anteriores se desactivan y se registran nuevos detalles.
         /// </summary>
-        /// <param name="empresaId">Identificador de la empresa.</param>
-        /// <param name="cotizacionId">Identificador de la cotización.</param>
-        /// <param name="dto">Nuevos datos de la cotización.</param>
-        /// <param name="cancellationToken">Token para cancelar la operación.</param>
-        /// <returns>La cotización actualizada.</returns>
         public async Task<CotizacionRespuestaDto?> ActualizarAsync(
             int empresaId,
             int cotizacionId,
@@ -615,8 +636,7 @@ namespace MVQRSystems.Infrastructure.Services
                     IsolationLevel.Serializable,
                     cancellationToken);
 
-            // Buscamos la cotización incluyendo todos sus detalles,
-            // incluso los que anteriormente fueron desactivados.
+            // Buscamos la cotización incluyendo todos sus detalles.
             var cotizacion = await _context.Cotizaciones
                 .Include(c => c.Detalles)
                 .FirstOrDefaultAsync(
@@ -635,7 +655,7 @@ namespace MVQRSystems.Infrastructure.Services
                     "No se puede modificar una cotización anulada.");
             }
 
-            // Reservamos la protección para futuras conversiones a proyectos.
+            // No permitimos modificar cotizaciones convertidas en proyecto.
             if (cotizacion.Estado == "ConvertidaEnProyecto")
             {
                 throw new InvalidOperationException(
@@ -656,7 +676,7 @@ namespace MVQRSystems.Infrastructure.Services
                     "El cliente no existe, está inactivo o no pertenece a la empresa.");
             }
 
-            // Recuperamos los identificadores de productos enviados.
+            // Recuperamos los productos solicitados.
             var productosIds = dto.Detalles
                 .Where(d => d.ProductoId.HasValue)
                 .Select(d => d.ProductoId!.Value)
@@ -675,7 +695,7 @@ namespace MVQRSystems.Infrastructure.Services
                     "Uno o más productos no existen, están inactivos o no pertenecen a la empresa.");
             }
 
-            // Recuperamos los identificadores de impuestos enviados.
+            // Recuperamos los impuestos solicitados.
             var impuestosIds = dto.Detalles
                 .Where(d => d.ImpuestoId.HasValue)
                 .Select(d => d.ImpuestoId!.Value)
@@ -702,6 +722,28 @@ namespace MVQRSystems.Infrastructure.Services
 
             foreach (var detalleDto in dto.Detalles)
             {
+                // Validamos el tipo de detalle.
+                var tipoDetalle = detalleDto.TipoDetalle?.Trim();
+
+                if (tipoDetalle != "Actividad" && tipoDetalle != "Servicio")
+                {
+                    throw new InvalidOperationException(
+                        "El tipo de detalle debe ser Actividad o Servicio.");
+                }
+
+                // Las actividades son descriptivas y no admiten valores económicos.
+                bool esActividad = tipoDetalle == "Actividad";
+
+                if (esActividad &&
+                    (detalleDto.ProductoId.HasValue ||
+                     detalleDto.ImpuestoId.HasValue ||
+                     detalleDto.PrecioUnitario != 0 ||
+                     detalleDto.DescuentoPorcentaje != 0))
+                {
+                    throw new InvalidOperationException(
+                        "Una actividad descriptiva no puede tener producto, impuesto, precio ni descuento.");
+                }
+
                 if (detalleDto.Cantidad <= 0 ||
                     detalleDto.PrecioUnitario < 0 ||
                     detalleDto.DescuentoPorcentaje < 0 ||
@@ -711,21 +753,24 @@ namespace MVQRSystems.Infrastructure.Services
                         "Uno de los detalles contiene cantidades, precios o descuentos inválidos.");
                 }
 
-                // Calculamos el subtotal.
-                var subtotal = Math.Round(
-                    detalleDto.Cantidad * detalleDto.PrecioUnitario,
-                    2,
-                    MidpointRounding.AwayFromZero);
+                // Calculamos los importes. Las actividades permanecen en cero.
+                var subtotal = esActividad
+                    ? 0m
+                    : Math.Round(
+                        detalleDto.Cantidad * detalleDto.PrecioUnitario,
+                        2,
+                        MidpointRounding.AwayFromZero);
 
-                // Calculamos el descuento individual.
-                var descuentoIndividual = Math.Round(
-                    subtotal * detalleDto.DescuentoPorcentaje / 100m,
-                    2,
-                    MidpointRounding.AwayFromZero);
+                var descuentoIndividual = esActividad
+                    ? 0m
+                    : Math.Round(
+                        subtotal * detalleDto.DescuentoPorcentaje / 100m,
+                        2,
+                        MidpointRounding.AwayFromZero);
 
                 var baseIndividual = subtotal - descuentoIndividual;
 
-                // Recuperamos el producto cuando corresponda.
+                // Recuperamos el producto cuando corresponde.
                 Producto? producto = null;
 
                 if (detalleDto.ProductoId.HasValue)
@@ -733,7 +778,7 @@ namespace MVQRSystems.Infrastructure.Services
                     producto = productos[detalleDto.ProductoId.Value];
                 }
 
-                // Recuperamos el impuesto cuando corresponda.
+                // Recuperamos el impuesto cuando corresponde.
                 Impuesto? impuesto = null;
 
                 if (detalleDto.ImpuestoId.HasValue)
@@ -747,26 +792,29 @@ namespace MVQRSystems.Infrastructure.Services
                     }
                 }
 
-                // Conservamos los datos actuales del producto en el detalle.
+                // Conservamos los datos históricos del producto o concepto.
                 var codigo = producto?.Codigo ?? detalleDto.Codigo;
                 var descripcion = producto?.Nombre ?? detalleDto.Descripcion;
                 var unidadMedida = producto?.UnidadMedida ?? detalleDto.UnidadMedida;
 
-                var porcentajeImpuesto = impuesto?.Porcentaje ?? 0m;
+                var porcentajeImpuesto = esActividad
+                    ? 0m
+                    : impuesto?.Porcentaje ?? 0m;
 
                 var detalle = new CotizacionDetalle
                 {
-                    ProductoId = producto?.Id,
-                    ImpuestoId = impuesto?.Id,
+                    ProductoId = esActividad ? null : producto?.Id,
+                    ImpuestoId = esActividad ? null : impuesto?.Id,
 
+                    TipoDetalle = tipoDetalle,
                     Codigo = codigo,
                     Descripcion = descripcion,
                     UnidadMedida = unidadMedida,
 
                     Cantidad = detalleDto.Cantidad,
-                    PrecioUnitario = detalleDto.PrecioUnitario,
+                    PrecioUnitario = esActividad ? 0m : detalleDto.PrecioUnitario,
 
-                    DescuentoPorcentaje = detalleDto.DescuentoPorcentaje,
+                    DescuentoPorcentaje = esActividad ? 0m : detalleDto.DescuentoPorcentaje,
                     DescuentoValor = descuentoIndividual,
 
                     PorcentajeImpuesto = porcentajeImpuesto,
@@ -806,17 +854,21 @@ namespace MVQRSystems.Infrastructure.Services
                     "El descuento general no puede ser negativo ni superar el valor disponible después de los descuentos individuales.");
             }
 
-            // Distribuimos proporcionalmente el descuento general.
+            // Distribuimos el descuento general únicamente entre servicios.
+            var detallesEconomicos = detallesCalculados
+                .Where(d => d.Entidad.TipoDetalle == "Servicio")
+                .ToList();
+
             decimal descuentoDistribuido = 0m;
             decimal impuestoGeneral = 0m;
 
-            for (int i = 0; i < detallesCalculados.Count; i++)
+            for (int i = 0; i < detallesEconomicos.Count; i++)
             {
-                var calculado = detallesCalculados[i];
+                var calculado = detallesEconomicos[i];
 
                 decimal descuentoAsignado;
 
-                if (i == detallesCalculados.Count - 1)
+                if (i == detallesEconomicos.Count - 1)
                 {
                     descuentoAsignado =
                         descuentoGeneral - descuentoDistribuido;
@@ -862,7 +914,7 @@ namespace MVQRSystems.Infrastructure.Services
             var totalGeneral =
                 subtotalGeneral - descuentoTotal + impuestoGeneral;
 
-            // Actualizamos los datos del cliente en la cotización.
+            // Actualizamos los datos históricos del cliente.
             var clienteNombre = cliente.TipoCliente == "PersonaJuridica"
                 ? cliente.RazonSocial ?? cliente.NombreComercial ?? string.Empty
                 : $"{cliente.Nombres} {cliente.Apellidos}".Trim();
@@ -874,8 +926,10 @@ namespace MVQRSystems.Infrastructure.Services
             cotizacion.ClienteTelefono = cliente.Celular ?? cliente.Telefono;
             cotizacion.ClienteCorreo = cliente.Email;
 
-            // Actualizamos los importes de la cotización.
+            // Actualizamos los datos generales y los importes de la cotización.
             cotizacion.FechaVencimiento = dto.FechaVencimiento;
+            cotizacion.TituloTrabajo = dto.TituloTrabajo;
+            cotizacion.DuracionEstimada = dto.DuracionEstimada;
 
             cotizacion.Subtotal = subtotalGeneral;
             cotizacion.Descuento = descuentoTotal;
@@ -920,19 +974,12 @@ namespace MVQRSystems.Infrastructure.Services
 
         #endregion // Fin de la actualización de cotizaciones.
 
-
         #region Anulación de cotizaciones
 
         /// <summary>
         /// Anula una cotización registrando el motivo, la fecha
         /// y el usuario responsable de la operación.
         /// </summary>
-        /// <param name="empresaId">Identificador de la empresa.</param>
-        /// <param name="cotizacionId">Identificador de la cotización.</param>
-        /// <param name="motivo">Motivo de la anulación.</param>
-        /// <param name="usuarioId">Identificador del usuario que anula.</param>
-        /// <param name="cancellationToken">Token para cancelar la operación.</param>
-        /// <returns>True si la cotización fue anulada correctamente.</returns>
         public async Task<bool> AnularAsync(
             int empresaId,
             int cotizacionId,
@@ -994,7 +1041,5 @@ namespace MVQRSystems.Infrastructure.Services
         }
 
         #endregion // Fin de la anulación de cotizaciones.
-
-
     }
 }

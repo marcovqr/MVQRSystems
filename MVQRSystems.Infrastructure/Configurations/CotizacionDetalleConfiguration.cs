@@ -23,6 +23,11 @@ public class CotizacionDetalleConfiguration : IEntityTypeConfiguration<Cotizacio
 
         builder.HasKey(d => d.Id);
 
+        // Configuración del tipo de detalle de la cotización.
+        builder.Property(d => d.TipoDetalle)
+            .IsRequired()
+            .HasMaxLength(20);
+
         #region Datos históricos del producto o servicio
 
         builder.Property(d => d.Codigo)

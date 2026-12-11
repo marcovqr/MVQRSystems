@@ -95,6 +95,21 @@ namespace MVQRSystems.Application.DTOs.Cotizaciones
 
         #endregion
 
+        #region Información del trabajo
+
+        /// <summary>
+        /// Título o nombre del trabajo que se está cotizando.
+        /// </summary>
+        public string? TituloTrabajo { get; set; }
+
+        /// <summary>
+        /// Duración estimada para realizar el trabajo.
+        /// </summary>
+        public string? DuracionEstimada { get; set; }
+
+        #endregion // Fin de la información del trabajo.
+
+
         #region Fechas y moneda
 
         /// <summary>
